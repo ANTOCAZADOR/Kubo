@@ -18,7 +18,8 @@ spec:
   selector:
     app: auth-db
   ports:
-    - port: 5432
+    - name: tcp-postgres
+      port: 5432
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -35,6 +36,7 @@ spec:
     metadata:
       labels:
         app: auth-db
+        sidecar.istio.io/inject: "false"
     spec:
       containers:
         - name: postgres
@@ -85,7 +87,8 @@ spec:
   selector:
     app: auth-service
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 80
 ---
 apiVersion: apps/v1
@@ -164,6 +167,9 @@ metadata:
 spec:
   backoffLimit: 10
   template:
+    metadata:
+      labels:
+        sidecar.istio.io/inject: "false"
     spec:
       restartPolicy: OnFailure
       containers:
