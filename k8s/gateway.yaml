@@ -1,0 +1,42 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tienda-gateway
+  namespace: tienda
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tienda
+  namespace: tienda
+spec:
+  parentRefs:
+    - name: tienda-gateway
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /api/register }
+        - path: { type: PathPrefix, value: /api/login }
+        - path: { type: PathPrefix, value: /api/logout }
+        - path: { type: PathPrefix, value: /api/user }
+      backendRefs:
+        - name: auth-service
+          port: 80
+    - matches:
+        - path: { type: PathPrefix, value: /api/products }
+      backendRefs:
+        - name: catalog-service
+          port: 80
+    - matches:
+        - path: { type: PathPrefix, value: /api/orders }
+      backendRefs:
+        - name: orders-service
+          port: 80

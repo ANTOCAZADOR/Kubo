@@ -11,9 +11,10 @@ spec:
   minReplicas: 2
   maxReplicas: 4
   metrics:
-    - type: Resource
-      resource:
+    - type: ContainerResource
+      containerResource:
         name: cpu
+        container: app
         target:
           type: Utilization
           averageUtilization: 60
@@ -34,9 +35,10 @@ spec:
   minReplicas: 2
   maxReplicas: 4
   metrics:
-    - type: Resource
-      resource:
+    - type: ContainerResource
+      containerResource:
         name: cpu
+        container: app
         target:
           type: Utilization
           averageUtilization: 60
@@ -57,9 +59,10 @@ spec:
   minReplicas: 2
   maxReplicas: 4
   metrics:
-    - type: Resource
-      resource:
+    - type: ContainerResource
+      containerResource:
         name: cpu
+        container: app
         target:
           type: Utilization
           averageUtilization: 60
