@@ -59,6 +59,8 @@ spec:
             exec:
               command: ["pg_isready", "-U", "auth", "-d", "auth"]
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:                      # NUEVO
             requests:
               cpu: 100m
@@ -131,22 +133,23 @@ spec:
             httpGet:
               path: /api/health
               port: 80
-            periodSeconds: 3
-            failureThreshold: 20
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
           readinessProbe:                 # NUEVO
             httpGet:
               path: /api/ready
               port: 80
             periodSeconds: 5
-            timeoutSeconds: 3
+            timeoutSeconds: 5
             failureThreshold: 3
           livenessProbe:                  # NUEVO
             httpGet:
               path: /api/health
               port: 80
             periodSeconds: 10
-            timeoutSeconds: 3
-            failureThreshold: 3
+            timeoutSeconds: 5
+            failureThreshold: 6
           lifecycle:                      # NUEVO
             preStop:
               exec:
