@@ -1,0 +1,66 @@
+x-healthcheck: &healthcheck
+  test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/api/ready') === false ? 1 : 0);"]
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+x-laravel-env: &laravel-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  DB_CONNECTION: sqlite
+  DB_DATABASE: /data/database.sqlite
+  CACHE_STORE: file
+  SESSION_DRIVER: file
+  RUN_MIGRATIONS: "true"
+
+services:
+  auth-service:
+    build: ./services/auth-service
+    image: tienda/auth-service:dev
+    restart: unless-stopped
+    environment:
+      <<: *laravel-env
+      APP_NAME: auth-service
+      APP_KEY: "${AUTH_APP_KEY:?Falta AUTH_APP_KEY, corre scripts/init-env.sh}"
+    ports:
+      - "8000:80"
+    volumes:
+      - auth-data:/data
+    healthcheck: *healthcheck
+
+  catalog-service:
+    build: ./services/catalog-service
+    image: tienda/catalog-service:dev
+    restart: unless-stopped
+    environment:
+      <<: *laravel-env
+      APP_NAME: catalog-service
+      APP_KEY: "${CATALOG_APP_KEY:?Falta CATALOG_APP_KEY, corre scripts/init-env.sh}"
+      AUTH_SERVICE_URL: http://auth-service
+    ports:
+      - "8001:80"
+    volumes:
+      - catalog-data:/data
+    healthcheck: *healthcheck
+
+  orders-service:
+    build: ./services/orders-service
+    image: tienda/orders-service:dev
+    restart: unless-stopped
+    environment:
+      <<: *laravel-env
+      APP_NAME: orders-service
+      APP_KEY: "${ORDERS_APP_KEY:?Falta ORDERS_APP_KEY, corre scripts/init-env.sh}"
+      AUTH_SERVICE_URL: http://auth-service
+      CATALOG_SERVICE_URL: http://catalog-service
+    ports:
+      - "8002:80"
+    volumes:
+      - orders-data:/data
+    healthcheck: *healthcheck
+
+volumes:
+  auth-data:
+  catalog-data:
+  orders-data:
