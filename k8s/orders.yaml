@@ -57,6 +57,13 @@ spec:
             exec:
               command: ["pg_isready", "-U", "orders", "-d", "orders"]
             periodSeconds: 5
+          resources:                      # NUEVO
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
@@ -90,6 +97,11 @@ metadata:
     app: orders-service
 spec:
   replicas: 2
+  strategy:                               # NUEVO
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: orders-service
@@ -98,6 +110,7 @@ spec:
       labels:
         app: orders-service
     spec:
+      terminationGracePeriodSeconds: 30   # NUEVO
       containers:
         - name: app
           image: tienda/orders-service:dev
@@ -111,6 +124,37 @@ spec:
                 name: orders-config
             - secretRef:
                 name: orders-secrets
+          startupProbe:                   # NUEVO
+            httpGet:
+              path: /api/health
+              port: 80
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:                 # NUEVO
+            httpGet:
+              path: /api/ready
+              port: 80
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:                  # NUEVO
+            httpGet:
+              path: /api/health
+              port: 80
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:                      # NUEVO
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:                      # NUEVO
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
 ---
 apiVersion: batch/v1
 kind: Job
