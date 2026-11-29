@@ -142,7 +142,8 @@ jobs:
         run: |
           kubectl get pods -A -o wide || true
           kubectl -n tienda get events --sort-by=.lastTimestamp | tail -40 || true
-          kubectl -n tienda get gateway,httproute || true
+          kubectl -n tienda get gateway,httproute,svc || true
+          kubectl -n tienda describe gateway tienda-gateway | tail -30 || true
           for s in auth catalog orders; do
             echo "=== $s ==="
             kubectl -n tienda logs deploy/$s-service -c app --tail=40 || true
