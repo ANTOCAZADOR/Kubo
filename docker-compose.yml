@@ -8,13 +8,49 @@ x-healthcheck: &healthcheck
 x-laravel-env: &laravel-env
   APP_ENV: production
   APP_DEBUG: "false"
-  DB_CONNECTION: sqlite
-  DB_DATABASE: /data/database.sqlite
+  DB_CONNECTION: pgsql
+  DB_PORT: "5432"
   CACHE_STORE: file
   SESSION_DRIVER: file
   RUN_MIGRATIONS: "true"
 
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
 services:
+  auth-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: "${AUTH_DB_PASSWORD:?Falta AUTH_DB_PASSWORD, corre scripts/init-env.sh}"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+
+  catalog-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: catalog
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: "${CATALOG_DB_PASSWORD:?Falta CATALOG_DB_PASSWORD, corre scripts/init-env.sh}"
+    volumes:
+      - catalog-db-data:/var/lib/postgresql/data
+
+  orders-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: "${ORDERS_DB_PASSWORD:?Falta ORDERS_DB_PASSWORD, corre scripts/init-env.sh}"
+    volumes:
+      - orders-db-data:/var/lib/postgresql/data
+
   auth-service:
     build: ./services/auth-service
     image: tienda/auth-service:dev
@@ -23,10 +59,15 @@ services:
       <<: *laravel-env
       APP_NAME: auth-service
       APP_KEY: "${AUTH_APP_KEY:?Falta AUTH_APP_KEY, corre scripts/init-env.sh}"
+      DB_HOST: auth-db
+      DB_DATABASE: auth
+      DB_USERNAME: auth
+      DB_PASSWORD: "${AUTH_DB_PASSWORD}"
     ports:
       - "8000:80"
-    volumes:
-      - auth-data:/data
+    depends_on:
+      auth-db:
+        condition: service_healthy
     healthcheck: *healthcheck
 
   catalog-service:
@@ -37,11 +78,16 @@ services:
       <<: *laravel-env
       APP_NAME: catalog-service
       APP_KEY: "${CATALOG_APP_KEY:?Falta CATALOG_APP_KEY, corre scripts/init-env.sh}"
+      DB_HOST: catalog-db
+      DB_DATABASE: catalog
+      DB_USERNAME: catalog
+      DB_PASSWORD: "${CATALOG_DB_PASSWORD}"
       AUTH_SERVICE_URL: http://auth-service
     ports:
       - "8001:80"
-    volumes:
-      - catalog-data:/data
+    depends_on:
+      catalog-db:
+        condition: service_healthy
     healthcheck: *healthcheck
 
   orders-service:
@@ -52,15 +98,20 @@ services:
       <<: *laravel-env
       APP_NAME: orders-service
       APP_KEY: "${ORDERS_APP_KEY:?Falta ORDERS_APP_KEY, corre scripts/init-env.sh}"
+      DB_HOST: orders-db
+      DB_DATABASE: orders
+      DB_USERNAME: orders
+      DB_PASSWORD: "${ORDERS_DB_PASSWORD}"
       AUTH_SERVICE_URL: http://auth-service
       CATALOG_SERVICE_URL: http://catalog-service
     ports:
       - "8002:80"
-    volumes:
-      - orders-data:/data
+    depends_on:
+      orders-db:
+        condition: service_healthy
     healthcheck: *healthcheck
 
 volumes:
-  auth-data:
-  catalog-data:
-  orders-data:
+  auth-db-data:
+  catalog-db-data:
+  orders-db-data:
