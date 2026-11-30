@@ -1,0 +1,16 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: catalog-retries
+  namespace: tienda
+spec:
+  hosts:
+    - catalog-service
+  http:
+    - route:
+        - destination:
+            host: catalog-service
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: 5xx
