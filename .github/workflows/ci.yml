@@ -92,3 +92,60 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  e2e:
+    name: E2E en kind
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KIND_VERSION: v0.33.0
+      ISTIO_VERSION: 1.30.3
+      WAIT_TIMEOUT: 420s
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instalar kind e istioctl
+        run: |
+          curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          chmod +x kind && sudo mv kind /usr/local/bin/kind
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION="${ISTIO_VERSION}" sh -
+          echo "$RUNNER_TEMP/istio-${ISTIO_VERSION}/bin" >> "$GITHUB_PATH"
+
+      - name: Crear clúster
+        run: |
+          kind create cluster --name ci --wait 120s
+          kubectl version
+          kubectl get nodes
+
+      - name: Construir imágenes y cargarlas en kind
+        run: |
+          for s in auth catalog orders; do
+            docker build -t tienda/$s-service:dev services/$s-service
+            kind load docker-image tienda/$s-service:dev --name ci
+          done
+
+      - name: Instalar Istio y Gateway API
+        run: ./scripts/k8s-istio.sh
+
+      - name: Desplegar
+        run: |
+          ./scripts/init-env.sh
+          ./scripts/k8s-up.sh
+
+      - name: Prueba de humo
+        run: ./scripts/smoke-test.sh
+
+      - name: Diagnóstico
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n tienda get events --sort-by=.lastTimestamp | tail -40 || true
+          kubectl -n tienda get gateway,httproute,svc || true
+          kubectl -n tienda describe gateway tienda-gateway | tail -30 || true
+          for s in auth catalog orders; do
+            echo "=== $s ==="
+            kubectl -n tienda logs deploy/$s-service -c app --tail=40 || true
+            kubectl -n tienda logs job/$s-migrate --tail=20 || true
+          done
